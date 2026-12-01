@@ -37,6 +37,7 @@ void Kld7::setup() {
 	_clk_last_ms = millis();
 	if (_person_sensor != NULL) _person_sensor->publish_initial_state(false);
 	if (_vehicle_sensor != NULL) _vehicle_sensor->publish_initial_state(false);
+	if (_opposite_sensor != NULL) _opposite_sensor->publish_initial_state(false);
 	ESP_LOGI(TAG, "Starting initialization of K-LD7...");
 	if (_init_sensor()) {
 		ESP_LOGI(TAG, "Initialization complete");
@@ -586,10 +587,14 @@ void Kld7::_publish_presence() {
 		_vehicle_sensor->publish_state(_presence.vehicle());
 		ESP_LOGD(TAG, "KLD7 Fahrzeug: %s", _presence.vehicle() ? "an" : "aus");
 	}
+	if (_opposite_sensor != NULL && (!_opposite_sensor->has_state() || _opposite_sensor->state != _presence.opposite())) {
+		_opposite_sensor->publish_state(_presence.opposite());
+		ESP_LOGD(TAG, "KLD7 Person gegenueber: %s", _presence.opposite() ? "an" : "aus");
+	}
 }
 void Kld7::dump_config() { 
 	ESP_LOGCONFIG(TAG, "KLD7:"); 
-	ESP_LOGCONFIG(TAG, "  Detektor v0: Person %s, Fahrzeug %s", _person_sensor != NULL ? "aktiv" : "-", _vehicle_sensor != NULL ? "aktiv" : "-");
+	ESP_LOGCONFIG(TAG, "  Detektor v1: Person %s, Fahrzeug %s, Person gegenueber %s", _person_sensor != NULL ? "aktiv" : "-", _vehicle_sensor != NULL ? "aktiv" : "-", _opposite_sensor != NULL ? "aktiv" : "-");
 }
 } // namespace kld7
 } // namespace esphome

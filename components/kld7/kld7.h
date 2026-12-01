@@ -63,6 +63,8 @@ class Kld7 : public Component, public uart::UARTDevice {
   // Neue Erkennung (Detektor v0, 20.11.2026): Person und Fahrzeug aus PDAT.
   void register_person_sensor(binary_sensor::BinarySensor* sensor) { this->_person_sensor = sensor; };
   void register_vehicle_sensor(binary_sensor::BinarySensor* sensor) { this->_vehicle_sensor = sensor; };
+  // 01.12.2026: Person auf der gegenueberliegenden Strassenseite (Regel, siehe presence_detector.h)
+  void register_opposite_sensor(binary_sensor::BinarySensor* sensor) { this->_opposite_sensor = sensor; };
 
 
   void set_filtered_detection_sensor_min_points(uint16_t value) { _filtered_sensor_min_points = value; };
@@ -136,6 +138,7 @@ class Kld7 : public Component, public uart::UARTDevice {
   binary_sensor::BinarySensor* _filtered_detection_sensor = NULL;
   binary_sensor::BinarySensor* _person_sensor = NULL;
   binary_sensor::BinarySensor* _vehicle_sensor = NULL;
+  binary_sensor::BinarySensor* _opposite_sensor = NULL;
 
   text_sensor::TextSensor* _raw_json_sensor = NULL;
   text_sensor::TextSensor* _json_sensor = NULL;

@@ -1,11 +1,14 @@
 #pragma once
-// Echtzeit-Erkennung "KLD7 Person" und "KLD7 Fahrzeug" aus PDAT-Rohzielen.
+// Echtzeit-Erkennung "KLD7 Person", "KLD7 Fahrzeug" und "KLD7 Person gegenueber"
+// aus PDAT-Rohzielen.
 //
-// Herkunft: Analyse der FRAM-Logs vom 10.-19.11.2026 gegen Hue Sued
-// (siehe Projekt-Doc "KLD7-Projektstand.md", Abschnitt "Echtzeit-Detektor v0").
-// Die Merkmalsberechnung entspricht exakt dem Python-Original (sec.parquet /
-// sec2.parquet). Jede Aenderung hier muss dort nachgezogen werden, sonst passt
-// das Modell (presence_model.h) nicht mehr.
+// Herkunft: Analyse der FRAM-Logs gegen Hue Sued (siehe Projekt-Doc
+// "KLD7-Projektstand.md"). v0: 20.11.2026, Logs 10.-19.11. v1: 01.12.2026,
+// Logs 10.-30.11., Personenzone links bis x = -10 m, neues Modell, dazu
+// "Person gegenueber".
+// Das Training (test/train/) rechnet die Merkmale mit genau dieser Datei
+// (featdump.cpp). Wer Zone oder Merkmale aendert, muss das Modell
+// (presence_model.h) neu trainieren.
 //
 // Reine C++-Klasse ohne ESPHome-Abhaengigkeit, damit sie auf dem PC gegen die
 // Logs getestet werden kann. Alles liegt im RAM, nichts wird im Flash gespeichert.
@@ -30,7 +33,8 @@ class PresenceDetector {
   // --- Parameter (aus der Analyse, nicht ohne neue Auswertung aendern) ---
   // Personenzone (Meter, x quer, y vom Sensor weg) und Geschwindigkeit (km/h).
   static constexpr double ZONE_Y_MIN = 2.5, ZONE_Y_MAX = 10.5;
-  static constexpr double ZONE_X_MIN = -7.0, ZONE_X_MAX = 3.0;
+  // 01.12.2026: ZONE_X_MIN -7 -> -10 (Personen links der alten Zone wurden zu 2/3 verpasst)
+  static constexpr double ZONE_X_MIN = -10.0, ZONE_X_MAX = 3.0;
   static constexpr double ZONE_SPEED_MIN = 0.8, ZONE_SPEED_MAX = 10.0;
   static constexpr double FAST_SPEED = 15.0;      // "schnell" = Fahrzeug
   static constexpr double FAST_NEAR_Y = 9.0;      // schnelle Punkte vor der Strasse
@@ -39,12 +43,34 @@ class PresenceDetector {
   static constexpr int FAST_BURST = 5;            // schnelle Punkte/s fuer since_fast
   static constexpr int SINCE_FAST_MAX = 600;
   // Hysterese Person
-  static constexpr double PERSON_ON = 0.5;
-  static constexpr double PERSON_OFF = 0.25;
+  // 01.12.2026 (Modell v1, Zone x >= -10 m): an ab 0,93, aus nach 4 s unter 0,465.
+  // Kreuzvalidierung 10.-30.11.: 92 % der Hue-Personen, 4,5 Episoden/Tag ohne Hue.
+  static constexpr double PERSON_ON = 0.93;
+  static constexpr double PERSON_OFF = 0.465;
   static constexpr int PERSON_OFF_SECONDS = 4;
   // Hysterese Fahrzeug: schnelle Punkte in der aktuellen und der vorigen Sekunde
   static constexpr int VEHICLE_ON_POINTS = 8;
   static constexpr int VEHICLE_OFF_SECONDS = 2;
+  // Person gegenueber (01.12.2026, einfache Regel, kein Modell): langsame
+  // Querspur jenseits der Strasse. Gegenueber-Punkte: |v| 0,8-8 km/h,
+  // y 12-20 m, |x| <= 15 m. Pro Sekunde zaehlt eine Sekunde mit mind.
+  // GG_MIN_POINTS solchen Punkten; ihr x-Mittel ist die Spurposition.
+  // An, wenn in den letzten GG_WINDOW s mind. GG_MIN_SECONDS solche Sekunden
+  // liegen, die x-Position mit 0,4-3 m/s (Ausgleichsgerade) wandert und sich
+  // insgesamt um mind. 2 m verschiebt, keine Sekunde mehr als GG_FAST_MAX
+  // schnelle Punkte hat (Fahrzeug) und es diesseits (y 2,5-12 m) hoechstens
+  // ein Viertel so viele langsame Punkte gibt (Person auf unserer Seite).
+  // Aus nach GG_OFF_SECONDS s ohne erfuellte Bedingung.
+  static constexpr double GG_Y_MIN = 12.0, GG_Y_MAX = 20.0, GG_X_ABS = 15.0;
+  static constexpr double GG_SPEED_MAX = 8.0;
+  static constexpr int GG_MIN_POINTS = 5;
+  static constexpr int GG_WINDOW = 6;
+  static constexpr int GG_MIN_SECONDS = 4;
+  static constexpr double GG_SLOPE_MIN = 0.4, GG_SLOPE_MAX = 3.0;
+  static constexpr double GG_DX_MIN = 2.0;
+  static constexpr int GG_FAST_MAX = 4;
+  static constexpr double GG_NEAR_RATIO = 0.25;
+  static constexpr int GG_OFF_SECONDS = 3;
 
   // Einen Frame melden. has_content = der Frame hatte PDAT-Ziele oder eine
   // TDAT-Detection (genau die Frames, die auch als HA-Ereignis geloggt werden).
@@ -69,6 +95,14 @@ class PresenceDetector {
       if (y < FAST_NEAR_Y) b.nfz++;
     }
     if (as >= ZONE_SPEED_MIN && as < FAST_SPEED && y > STREET_Y) b.nstreet++;
+    if (as >= ZONE_SPEED_MIN && std::fabs(x) <= GG_X_ABS) {
+      if (as <= GG_SPEED_MAX && y >= GG_Y_MIN && y <= GG_Y_MAX) {
+        b.ng++;
+        b.sgx += x;
+      } else if (as <= ZONE_SPEED_MAX && y >= ZONE_Y_MIN && y < GG_Y_MIN) {
+        b.ngn++;
+      }
+    }
     bool zone = y >= ZONE_Y_MIN && y <= ZONE_Y_MAX && x >= ZONE_X_MIN && x <= ZONE_X_MAX &&
                 as >= ZONE_SPEED_MIN && as <= ZONE_SPEED_MAX;
     if (zone) {
@@ -95,6 +129,7 @@ class PresenceDetector {
 
   bool person() const { return person_; }
   bool vehicle() const { return vehicle_; }
+  bool opposite() const { return opposite_; }
   double probability() const { return p_; }
   const double* features() const { return feat_; }
   uint32_t last_second() const { return have_second_ ? cur_second_ - 1 : 0; }
@@ -102,6 +137,8 @@ class PresenceDetector {
  private:
   struct Bin {
     int nall = 0, nf = 0, nfz = 0, nz = 0, nzf = 0, nfr = 0, nzh = 0, nstreet = 0;
+    int ng = 0, ngn = 0;    // Person gegenueber: Punkte drueben / langsame Punkte diesseits
+    double sgx = 0;         // Summe x der Punkte drueben
     double sx = 0, sxx = 0, sy = 0, sm = 0, mmax = 0, xmin = 99, xmax = -99;
   };
   static constexpr int HIST = 10;
@@ -112,8 +149,8 @@ class PresenceDetector {
   uint32_t cur_second_ = 0;
   int since_fast_ = SINCE_FAST_MAX;
   int prev_nf_ = 0;       // schnelle Punkte der vorigen Sekunde (Fahrzeug)
-  bool person_ = false, vehicle_ = false;
-  int person_off_count_ = 0, vehicle_off_count_ = 0;
+  bool person_ = false, vehicle_ = false, opposite_ = false;
+  int person_off_count_ = 0, vehicle_off_count_ = 0, opposite_off_count_ = 0;
   double p_ = 0;
   double feat_[presence_model::NUM_FEATURES] = {0};
 
@@ -212,7 +249,38 @@ class PresenceDetector {
       vehicle_off_count_ = (f2 < 1) ? vehicle_off_count_ + 1 : 0;
       if (vehicle_off_count_ >= VEHICLE_OFF_SECONDS) { vehicle_ = false; changed = true; }
     }
+    // Person gegenueber
+    bool gg = opposite_condition_();
+    if (!opposite_) {
+      if (gg) { opposite_ = true; opposite_off_count_ = 0; changed = true; }
+    } else {
+      opposite_off_count_ = gg ? 0 : opposite_off_count_ + 1;
+      if (opposite_off_count_ >= GG_OFF_SECONDS) { opposite_ = false; changed = true; }
+    }
     return changed;
+  }
+
+  bool opposite_condition_() const {
+    int cnt = 0, fmax = 0, sum_far = 0, sum_near = 0;
+    double st = 0, sx = 0, stt = 0, stx = 0, x_first = 0, x_last = 0;
+    // aelteste Sekunde zuerst, Zeit relativ zur juengsten (0)
+    for (int i = GG_WINDOW - 1; i >= 0; i--) {
+      const Bin& b = hist_[i];
+      if (b.nf > fmax) fmax = b.nf;
+      sum_far += b.ng;
+      sum_near += b.ngn;
+      if (b.ng >= GG_MIN_POINTS) {
+        double t = -i, xm = b.sgx / b.ng;
+        if (cnt == 0) x_first = xm;
+        x_last = xm;
+        cnt++; st += t; sx += xm; stt += t * t; stx += t * xm;
+      }
+    }
+    if (cnt < GG_MIN_SECONDS || fmax > GG_FAST_MAX || sum_near > GG_NEAR_RATIO * sum_far) return false;
+    double den = cnt * stt - st * st;
+    if (den <= 0) return false;
+    double slope = std::fabs((cnt * stx - st * sx) / den);
+    return slope >= GG_SLOPE_MIN && slope <= GG_SLOPE_MAX && std::fabs(x_last - x_first) >= GG_DX_MIN;
   }
 };
 

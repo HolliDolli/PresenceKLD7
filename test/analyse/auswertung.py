@@ -34,7 +34,7 @@ import numpy as np
 import pandas as pd
 
 # --- Parameter (wie im Detektor bzw. in der Auswertung vom 20./24.11.) ---
-ZONE = dict(y0=2.5, y1=10.5, x0=-7.0, x1=3.0, v0=0.8, v1=10.0)
+ZONE = dict(y0=2.5, y1=10.5, x0=-10.0, x1=3.0, v0=0.8, v1=10.0)  # ab Detektor v1 (01.12.2026): x0 -10, vorher -7
 FAST = 15.0          # km/h, schnelle Punkte = Fahrzeug
 WARMUP = 30          # s am Anfang nicht vergleichen
 RE_PT = re.compile(r'\[(-?[\d.]+),(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)\]')

@@ -13,6 +13,8 @@ CONF_TYPE_FILTERED_DETECTION = "filtered_detection"
 # Detektor v0 (20.11.2026): Person und Fahrzeug aus PDAT, siehe presence_detector.h
 CONF_TYPE_PERSON = "person"
 CONF_TYPE_VEHICLE = "vehicle"
+# 01.12.2026: Person auf der gegenueberliegenden Strassenseite
+CONF_TYPE_OPPOSITE = "opposite"
 
 CONF_OPTION_MIN_POINTS = "min_points"
 CONF_OPTION_TIMEOUT = "timeout"
@@ -46,6 +48,9 @@ CONFIG_SCHEMA = binary_sensor.binary_sensor_schema().extend(
             device_class= DEVICE_CLASS_MOTION
         ),
         cv.Optional(CONF_TYPE_VEHICLE): binary_sensor.binary_sensor_schema(
+            device_class= DEVICE_CLASS_MOTION
+        ),
+        cv.Optional(CONF_TYPE_OPPOSITE): binary_sensor.binary_sensor_schema(
             device_class= DEVICE_CLASS_MOTION
         ),
         cv.Optional(CONF_TYPE_FILTERED_DETECTION): binary_sensor.binary_sensor_schema(
@@ -96,6 +101,9 @@ async def to_code(config):
     if sensor_config := config.get(CONF_TYPE_VEHICLE):
         sens = await binary_sensor.new_binary_sensor(sensor_config)
         cg.add(kld7.register_vehicle_sensor(sens))
+    if sensor_config := config.get(CONF_TYPE_OPPOSITE):
+        sens = await binary_sensor.new_binary_sensor(sensor_config)
+        cg.add(kld7.register_opposite_sensor(sens))
     if sensor_config := config.get(CONF_TYPE_FILTERED_DETECTION):
         sens = await binary_sensor.new_binary_sensor(sensor_config)
         cg.add(kld7.register_filtered_detection_sensor(sens))

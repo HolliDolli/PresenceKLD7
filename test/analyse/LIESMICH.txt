@@ -6,7 +6,9 @@ auswertung.py
   Methodik und Ergebnisse: Projekt-Doc "KLD7-Projektstand.md", Befund 24.11.2026.
 
   Vorbereitung:
-    grep -h '^FRAM' KLD7_*.csv > fram.csv
+    for f in $(ls KLD7_*.csv | sort); do grep -h '^FRAM' $f; done | sort -t';' -k2,2 -s > fram.csv
+    (Datumsreihenfolge und Zeitsortierung sind Pflicht, sonst rechnet der
+    Harness Unsinn; Befund 01.12.2026)
     g++ -O2 -o harness ../harness.cpp
     ./harness fram.csv replay.csv
   HA-History als hist.json ablegen:

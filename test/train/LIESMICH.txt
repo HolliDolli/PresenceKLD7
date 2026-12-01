@@ -1,0 +1,22 @@
+Training Personen-Modell KLD7 (Stand 01.12.2026, Claude)
+
+Erzeugt components/kld7/presence_model.h. Methodik und Ergebnisse:
+Projekt-Doc "KLD7-Projektstand.md", Befund 01.12.2026 "Neutraining Detektor v1".
+
+1. Logs zusammenfuehren (Tagesdateien in Datumsreihenfolge, Zeilen nach Zeit
+   sortiert; an der Rotation um 23:59:59 landen einzelne Zeilen im Folgetag):
+     for f in $(ls KLD7_*.csv | sort); do grep -h '^FRAM' $f; done | sort -t';' -k2,2 -s > fram.csv
+     for f in $(ls KLD7_*.csv | sort); do grep -h '^HMO2' $f; done | sort -t';' -k2,2 -s > hmo2.csv
+2. Merkmale mit dem echten Detektor rechnen:
+     g++ -O2 -std=c++17 -o featdump featdump.cpp
+     ./featdump fram.csv feat.bin
+3. Kreuzvalidierung (7 Bloecke zu 3 Tagen) und Export:
+     python3 train.py --fram fram.csv --hmo2 hmo2.csv --feat feat.bin \
+         --tag0 2026-11-10 --tage 21 --cv --on 0.90 0.93 0.95 \
+         --zone "x -10...+3 m, y 2,5...10,5 m" --out presence_model.h
+   Benoetigt: Python 3, numpy, scikit-learn.
+4. PERSON_ON / PERSON_OFF in presence_detector.h nach der CV-Tabelle setzen
+   (OFF = ON/2), dann mit ../harness.cpp gegen die Logs pruefen.
+
+Ergebnis 01.12.2026 (Logs 10.-30.11., seed 1): 538 Knoten, PERSON_ON 0,93:
+CV 92,1 % der Hue-Personen, 4,5 Episoden/Tag ohne Hue.

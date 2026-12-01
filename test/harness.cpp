@@ -1,5 +1,5 @@
 // PC-Test: spielt FRAM-Zeilen aus dem HA-CSV durch den PresenceDetector und
-// schreibt pro abgeschlossener Sekunde: sekunde,p,person,vehicle
+// schreibt pro abgeschlossener Sekunde: sekunde,p,person,vehicle,opposite
 // Aufruf: harness <FRAM.csv> <out.csv>
 #include <cstdio>
 #include <cstdlib>
@@ -26,7 +26,7 @@ int main(int argc, char** argv) {
   if (argc < 3) { fprintf(stderr, "usage: harness FRAM.csv out.csv\n"); return 1; }
   std::ifstream in(argv[1]);
   FILE* out = fopen(argv[2], "w");
-  fprintf(out, "t,p,person,vehicle\n");
+  fprintf(out, "t,p,person,vehicle,opposite\n");
   PresenceDetector det;
   std::string line;
   bool started = false;
@@ -58,7 +58,7 @@ int main(int argc, char** argv) {
     while (last_sec < sec) {
       last_sec++;
       det.tick(last_sec);
-      fprintf(out, "%u,%.17g,%d,%d\n", last_sec - 1, det.probability(), det.person() ? 1 : 0, det.vehicle() ? 1 : 0);
+      fprintf(out, "%u,%.17g,%d,%d,%d\n", last_sec - 1, det.probability(), det.person() ? 1 : 0, det.vehicle() ? 1 : 0, det.opposite() ? 1 : 0);
     }
 #endif
     det.begin_frame(sec);
@@ -77,7 +77,7 @@ int main(int argc, char** argv) {
   }
   last_sec++;
   det.tick(last_sec);
-  fprintf(out, "%u,%.17g,%d,%d\n", last_sec - 1, det.probability(), det.person() ? 1 : 0, det.vehicle() ? 1 : 0);
+  fprintf(out, "%u,%.17g,%d,%d,%d\n", last_sec - 1, det.probability(), det.person() ? 1 : 0, det.vehicle() ? 1 : 0, det.opposite() ? 1 : 0);
   fclose(out);
   fprintf(stderr, "%ld Frames\n", frames);
   return 0;

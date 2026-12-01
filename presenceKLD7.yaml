@@ -260,6 +260,9 @@ binary_sensor:
       name: KLD7 Person
     vehicle:
       name: KLD7 Fahrzeug
+    # 01.12.2026: Person auf der gegenueberliegenden Strassenseite (Regel)
+    opposite:
+      name: KLD7 Person gegenüber
     detection:
       name: Detection
     raw_detection:
