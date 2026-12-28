@@ -23,7 +23,7 @@ Personenerkennung an einer Einfahrt mit dem Doppler-Radar RFbeam K-LD7, ESPHome 
 | `test/` | Detektor auf dem PC gegen Logs prüfen (`harness.cpp`) |
 | `test/analyse/` | Auswertung gegen Referenzsensoren |
 | `test/train/` | Training des Personen-Modells |
-| `3D/` | Gehäuse (FreeCAD, STL, 3MF, G-Code) |
+| `3D/` | Gehäuse (FreeCAD, STL, 3MF) |
 | `K-LD7_Datasheet.pdf` | Datenblatt des Radars |
 | `components/kld7-Old-vor-Claude/`, `components/kld6/`, `alt/` | alte Stände, nicht verwendet |
 | `Blink.yaml`, `testgpio-lolin.yaml` | Testprogramme |
