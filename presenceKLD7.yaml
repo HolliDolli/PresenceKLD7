@@ -59,8 +59,8 @@ time:
   - platform: homeassistant
 
 sun:
-  latitude: 51.14°
-  longitude: 9.414°
+  latitude: !secret breitengrad
+  longitude: !secret laengengrad
 
 
 external_components:

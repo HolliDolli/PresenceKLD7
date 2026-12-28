@@ -57,9 +57,8 @@ Kreuzvalidierung für „Person“ mit den Logs vom 10. bis 30.11.2026: 92 % der
 
 ## Installation
 
-1. `secrets.yaml` anlegen, sie wird nicht eingecheckt. Benötigt werden die WLAN-Einträge wie in `secrets.example.yaml` aus [HolliDolli/Vorlage](https://github.com/HolliDolli/Vorlage).
-2. In `presenceKLD7.yaml` unter `sun:` die Koordinaten anpassen.
-3. Flashen: `esphome run presenceKLD7.yaml` (das erste Mal per USB, danach per OTA)
+1. `secrets.yaml` anlegen, sie wird nicht eingecheckt. Benötigt werden die WLAN-Einträge wie in `secrets.example.yaml` aus [HolliDolli/Vorlage](https://github.com/HolliDolli/Vorlage), zusätzlich `breitengrad` und `laengengrad`.
+2. Flashen: `esphome run presenceKLD7.yaml` (das erste Mal per USB, danach per OTA)
 
 Zeigen linke und rechte Seite vertauscht an, `invert_angle` unter `kld7:` umstellen.
 
